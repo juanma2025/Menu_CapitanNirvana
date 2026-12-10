@@ -1,22 +1,33 @@
-import { buildReservationsSeed } from '../data/reservationsSeed';
+import {
+  buildReservationsSeed,
+  LEGACY_DEMO_RESERVATION_SIGNATURES,
+} from '../data/reservationsSeed';
 import type { Reservation, ReservationStatus } from '../types';
 import { generateReservationCode } from '../utils/formatters';
 
 const STORAGE_KEY = 'cn_reservations_v2';
+
+function isLegacyDemoReservation(res: Reservation): boolean {
+  return LEGACY_DEMO_RESERVATION_SIGNATURES[res.code] === res.name;
+}
 
 function readReservations(): Reservation[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Reservation[];
-      if (Array.isArray(parsed)) return parsed;
+      if (Array.isArray(parsed)) {
+        const cleaned = parsed.filter((r) => !isLegacyDemoReservation(r));
+        if (cleaned.length !== parsed.length) {
+          writeReservations(cleaned);
+        }
+        return cleaned;
+      }
     }
   } catch {
     // ignore storage errors
   }
-  const seeded = buildReservationsSeed();
-  writeReservations(seeded);
-  return seeded;
+  return buildReservationsSeed();
 }
 
 function writeReservations(list: Reservation[]): void {
