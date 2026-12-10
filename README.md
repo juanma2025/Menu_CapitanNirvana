@@ -167,19 +167,6 @@ Menu_CapitanNirvana/
             └── AdminReservationsManager.tsx
 ```
 
----
-
-## 5. Variables de Entorno y Comandos
-
-### Variables de entorno (`.env.local`)
-Crea un archivo `.env.local` en la raíz si deseas definir un PIN personalizado para `/admin` (si no se define, el PIN inicial por defecto es **`2006`**):
-
-```env
-VITE_ADMIN_PIN=2006
-```
-
-> El PIN también puede cambiarse en tiempo real desde **Panel Admin → Respaldo JSON & Seguridad**.
-
 ### Comandos disponibles
 
 | Comando | Descripción |
@@ -209,60 +196,3 @@ El repositorio ya incluye **`vercel.json`** en la raíz con:
 - **Rewrites SPA** (`/(.*) → /index.html`): garantiza que al escanear un **código QR de mesa** que apunte directamente a `/carta`, `/reservas` o `/admin` (o al recargar la página) nunca ocurra un error `404` en Vercel.
 - **Headers de caché inmutable** para `/fonts/*` (1 año) y `/images/*` (30 días) en el Edge CDN de Vercel.
 
-### Opción A: Despliegue continuo desde GitHub (Recomendado)
-1. Sube el proyecto a un repositorio en **GitHub** (o GitLab / Bitbucket):
-   ```powershell
-   git add .
-   git commit -m "docs: documentacion completa y configuracion de despliegue Vercel"
-   git push origin main
-   ```
-2. Entra a [vercel.com](https://vercel.com), haz clic en **Add New → Project** e importa tu repositorio `Menu_CapitanNirvana`.
-3. Verifica la configuración detectada automáticamente (Vercel leerá `vercel.json`):
-   - **Framework Preset:** `Vite`
-   - **Root Directory:** `./`
-   - **Build Command:** `npm run build`
-   - **Output Directory:** `dist`
-4. En **Environment Variables**, agrega tu PIN de administración:
-   - **Name:** `VITE_ADMIN_PIN`
-   - **Value:** `<tu_clave_secreta_de_admin>`
-   - **Environments:** Production, Preview, Development
-5. Haz clic en **Deploy**. En ~30 segundos obtendrás tu URL pública HTTPS (ej. `https://capitan-nirvana.vercel.app`).
-6. *(Opcional)* En **Project Settings → Domains**, conecta un dominio propio (por ejemplo `capitannirvana.com` o `carta.capitannirvana.com`).
-
-### Opción B: Despliegue directo desde la terminal con Vercel CLI
-1. Instala Vercel CLI globalmente:
-   ```powershell
-   npm install -g vercel
-   ```
-2. Inicia sesión y enlaza el proyecto:
-   ```powershell
-   vercel login
-   vercel
-   ```
-3. Configura la variable de entorno de producción si lo deseas:
-   ```powershell
-   vercel env add VITE_ADMIN_PIN production
-   ```
-4. Publica a producción:
-   ```powershell
-   vercel --prod
-   ```
-
-### Configuración recomendada para los Códigos QR de Mesa
-- Genera el QR físico de las mesas apuntando directamente a:
-  ```text
-  https://<tu-dominio>/carta
-  ```
-  De este modo el comensal aterriza directo en los platos en menos de 1 segundo, sin hero encima y con barra sticky compacta.
-- Para enlaces de Instagram/Facebook/bio de marca, utiliza la URL raíz (`https://<tu-dominio>/`) para mostrar la Landing Cinematográfica.
-
----
-
-## 8. Migración Futura a Base de Datos Real (Supabase / Firebase)
-
-Toda la capa de datos está aislada detrás de interfaces asíncronas (`Promise`) en dos archivos:
-- `src/services/menuRepository.ts`
-- `src/services/reservationsRepository.ts`
-- `src/services/adminAuth.ts` (listo para reemplazar el PIN local por Supabase Auth / Firebase Auth)
-
-Para conectar un backend persistente compartido entre todos los dispositivos del restaurante, solo necesitas reemplazar la implementación interna de `localStorage` en esos tres servicios manteniendo las mismas firmas `Promise`, sin modificar ningún componente de interfaz ni páginas.
