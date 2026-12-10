@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { CalendarDays, Heart, X } from 'lucide-react';
 import { useEffect } from 'react';
-import { useApp } from '../../context/AppContext';
+import { useApp } from '../../context/useApp';
 import { formatCOP } from '../../utils/formatters';
 import { MenuItemBadges, MenuItemTitle } from './MenuBadges';
 

@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { CalendarPlus, CalendarX2, RotateCcw, Search, Timer, XCircle } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { useApp } from '../../context/AppContext';
+import { useApp } from '../../context/useApp';
 import type { ReservationStatus } from '../../types';
 import {
   CANCEL_REACTIVATE_WINDOW_MS,

@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { useApp } from '../../context/AppContext';
+import { useApp } from '../../context/useApp';
 import { useCancelGraceClock } from '../../hooks/useCancelGraceClock';
 import type { Reservation } from '../../types';
 import {

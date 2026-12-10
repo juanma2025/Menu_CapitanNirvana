@@ -4,7 +4,7 @@ export const SITE_CONFIG_SEED: SiteConfig = {
   brandName: 'Capitán Nirvana',
   slogan: 'Aliméntate con Rock and Roll',
   established: 'Junio 2006',
-  address: 'C.C. Galerías Super Éxito',
+  address: 'C.C. Galerías',
   localInfo: 'Local 215 · 2do Piso, Pasto',
   whatsapp: '300 464 7851',
   whatsappUrl: 'https://wa.me/573004647851',
@@ -14,7 +14,7 @@ export const SITE_CONFIG_SEED: SiteConfig = {
   facebook: '@capitannirvanapasto',
   facebookUrl: 'https://www.facebook.com/capitannirvanapasto/',
   mapsUrl:
-    'https://www.google.com/maps/search/?api=1&query=C.C.+Galerias+Super+Exito+Pasto+Narino+Capitan+Nirvana',
+    'https://www.google.com/maps/search/?api=1&query=C.C.+Galerias+Pasto+Narino+Capitan+Nirvana',
   logoUrl: '/images/logo-capitan-nirvana.jpg',
   featuredHighlights: [
     {

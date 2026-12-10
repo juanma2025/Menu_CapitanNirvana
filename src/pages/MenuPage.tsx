@@ -6,7 +6,7 @@ import { CartaRockList } from '../components/menu/CartaRockList';
 import { CategoryRibbonGlass } from '../components/menu/CategoryRibbonGlass';
 import { FiltersSheet } from '../components/menu/FiltersSheet';
 import { SlimMenuBar } from '../components/menu/SlimMenuBar';
-import { useApp } from '../context/AppContext';
+import { useApp } from '../context/useApp';
 import type { MenuLayoutMode, MenuTag, MenuWorld } from '../types';
 import { normalizeText } from '../utils/formatters';
 

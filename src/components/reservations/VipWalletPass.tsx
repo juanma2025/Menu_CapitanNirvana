@@ -1,5 +1,5 @@
 import { CheckCircle2 } from 'lucide-react';
-import { useApp } from '../../context/AppContext';
+import { useApp } from '../../context/useApp';
 import type { Reservation } from '../../types';
 import { formatDateEs } from '../../utils/formatters';
 import { WhatsAppIcon } from '../icons/RockIcons';

@@ -1,6 +1,6 @@
 import { ArrowRight, CalendarDays, MapPin, Phone, Sun } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { useApp } from '../../context/AppContext';
+import { useApp } from '../../context/useApp';
 import { FacebookIcon, InstagramIcon, WhatsAppIcon } from '../icons/RockIcons';
 
 export function LunchAndVenueSection() {

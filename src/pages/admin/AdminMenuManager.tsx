@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
-import { useApp } from '../../context/AppContext';
+import { useApp } from '../../context/useApp';
 import type {
   AvailabilityStatus,
   CategoryIconKey,

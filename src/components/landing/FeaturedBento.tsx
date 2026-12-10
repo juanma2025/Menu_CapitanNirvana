@@ -8,7 +8,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useApp } from '../../context/AppContext';
+import { useApp } from '../../context/useApp';
 import type { FeaturedHighlight } from '../../types';
 import { AcdcBoltIcon } from '../icons/RockIcons';
 

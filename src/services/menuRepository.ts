@@ -151,9 +151,13 @@ export const menuRepository: MenuRepository = {
       writeStorage(KEYS.SITE_CONFIG, SITE_CONFIG_SEED);
       return SITE_CONFIG_SEED;
     }
-    return {
+    const addressMigrated = cfg.address === 'C.C. Galerías Super Éxito';
+    const mapsMigrated = Boolean(cfg.mapsUrl?.includes('Galerias+Super+Exito'));
+    const merged: SiteConfig = {
       ...SITE_CONFIG_SEED,
       ...cfg,
+      address: addressMigrated ? SITE_CONFIG_SEED.address : cfg.address,
+      mapsUrl: mapsMigrated ? SITE_CONFIG_SEED.mapsUrl : cfg.mapsUrl,
       lunch: {
         ...SITE_CONFIG_SEED.lunch,
         ...(cfg.lunch ?? {}),
@@ -163,6 +167,10 @@ export const menuRepository: MenuRepository = {
           ? cfg.featuredHighlights
           : SITE_CONFIG_SEED.featuredHighlights,
     };
+    if (addressMigrated || mapsMigrated) {
+      writeStorage(KEYS.SITE_CONFIG, merged);
+    }
+    return merged;
   },
 
   async saveSiteConfig(config) {

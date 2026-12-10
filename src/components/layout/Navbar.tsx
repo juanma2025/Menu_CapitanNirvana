@@ -1,7 +1,6 @@
 import { CalendarDays, Disc3 } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
-import { useApp } from '../../context/AppContext';
-import { DynamicIsland } from './DynamicIsland';
+import { useApp } from '../../context/useApp';
 
 export function Navbar() {
   const location = useLocation();
@@ -68,9 +67,6 @@ export function Navbar() {
             </Link>
           </nav>
         </div>
-
-        {/* Center: Reactive Dynamic Island (Desktop) */}
-        <DynamicIsland />
 
         {/* Right: Ruleta Rock + Primary Reservas CTA */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">

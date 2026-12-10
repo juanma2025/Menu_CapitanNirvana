@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { useApp } from '../../context/AppContext';
+import { useApp } from '../../context/useApp';
 import { getTodayYMD } from '../../utils/formatters';
 import { setCustomAdminPin } from '../../services/adminAuth';
 import { AdminMenuManager } from './AdminMenuManager';

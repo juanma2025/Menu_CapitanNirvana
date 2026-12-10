@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Beer, Disc3, Flame, Sparkles, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useApp } from '../../context/AppContext';
+import { useApp } from '../../context/useApp';
 import type { MenuItem } from '../../types';
 import { formatCOP } from '../../utils/formatters';
 

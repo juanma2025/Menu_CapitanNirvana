@@ -1,7 +1,7 @@
 import { ArrowLeft, Eye, EyeOff, Lock, ShieldCheck } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { useApp } from '../../context/AppContext';
+import { useApp } from '../../context/useApp';
 import { getExpectedAdminPin } from '../../services/adminAuth';
 
 interface AdminLoginProps {

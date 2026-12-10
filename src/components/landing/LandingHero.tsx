@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
 import { ArrowDown, ArrowRight, CalendarDays } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { useApp } from '../../context/AppContext';
+import { useApp } from '../../context/useApp';
 
 export function LandingHero() {
   const { siteConfig, openReservationsDrawer, flashIsland } = useApp();
@@ -14,10 +14,9 @@ export function LandingHero() {
         transition={{ duration: 0.48, ease: [0.22, 1, 0.36, 1] }}
         className="relative z-10 max-w-2xl mx-auto flex flex-col items-center space-y-6"
       >
-        {/* Pinned brief heritage pill */}
-        <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-semibold tracking-widest uppercase border border-white/15 bg-black/50 text-zinc-200">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#ff1f32] shadow-[0_0_8px_#ff1f32] animate-pulse" />
-          <span>EST. 2006 · PASTO · BAR RESTAURANTE</span>
+        {/* Sober brand label — zero decorative pulse */}
+        <div className="inline-flex items-center px-4 py-1.5 rounded-full text-xs font-semibold tracking-[0.16em] uppercase border border-white/14 bg-black/45 text-zinc-200">
+          Gastrobar Capitán Nirvana
         </div>
 
         {/* Official Capitán Nirvana Emblem */}
