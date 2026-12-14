@@ -1,13 +1,15 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() ?? '';
-const SUPABASE_PUBLISHABLE_KEY =
-  (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined)?.trim() ?? '';
+const SUPABASE_API_KEY =
+  (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined)?.trim() ||
+  (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() ||
+  '';
 
 export const ADMIN_TOKEN_STORAGE_KEY = 'cn_admin_session_token_v3';
 
 export function isSupabaseConfigured(): boolean {
-  return Boolean(SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY);
+  return Boolean(SUPABASE_URL && SUPABASE_API_KEY);
 }
 
 export function getStoredAdminToken(): string | null {
@@ -51,7 +53,7 @@ export function getPublicSupabase(): SupabaseClient {
     throw new Error('Supabase no está configurado en las variables de entorno.');
   }
   if (!publicClient) {
-    publicClient = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, CLIENT_OPTIONS);
+    publicClient = createClient(SUPABASE_URL, SUPABASE_API_KEY, CLIENT_OPTIONS);
   }
   return publicClient;
 }
@@ -70,7 +72,7 @@ export function getSupabaseClient(): SupabaseClient {
   }
 
   cachedAdminToken = token;
-  cachedAdminClient = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  cachedAdminClient = createClient(SUPABASE_URL, SUPABASE_API_KEY, {
     ...CLIENT_OPTIONS,
     global: {
       headers: {

@@ -44,10 +44,12 @@ cd Menu_CapitanNirvana
 npm install
 ```
 
-Crea tu archivo `.env.local` (ignorado por Git) a partir de `.env.example`:
+Crea tu archivo `.env.local` en la raíz del proyecto (todos los archivos `.env`, `.env.local` y `.env.example` están excluidos en `.gitignore` y nunca deben subirse a GitHub):
 ```env
 VITE_SUPABASE_URL=https://<tu-proyecto>.supabase.co
-VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_<tu-llave-publica>
+VITE_SUPABASE_ANON_KEY=<tu-anon-key-de-supabase>
+# Opcionalmente también se admite la llave moderna publishable:
+# VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_<tu-llave-publica>
 ```
 
 Ejecuta en local:
@@ -95,7 +97,6 @@ Menu_CapitanNirvana/
 ├── package.json                         # Scripts y dependencias
 ├── vite.config.ts                       # Vite + @tailwindcss/vite
 ├── vercel.json                          # Rewrites SPA + caché Edge para fuentes/imágenes
-├── .env.example                         # Plantilla de variables públicas de Supabase
 ├── public/
 │   ├── fonts/                           # Oswald y Barlow autoalojados (.woff2)
 │   └── images/
@@ -129,17 +130,26 @@ Menu_CapitanNirvana/
 
 ---
 
-## 7. Despliegue en Producción en Vercel
+## 7. Despliegue en Producción (Frontend en Vercel + Backend en Supabase)
+
+El backend de la aplicación (base de datos PostgreSQL, políticas **RLS**, hash `bcrypt` de administrador y funciones RPC) corre de forma administrada directamente en **Supabase**, por lo que **Vercel** solo compila y sirve el frontend SPA conectado por HTTPS a Supabase sin necesidad de un servidor Node/Express separado.
 
 El archivo **`vercel.json`** ya incluye los rewrites SPA (`/(.*) → /index.html`) para que escanear códigos QR que apunten a `/carta`, `/reservas` o `/admin` nunca devuelva `404`, además de caché inmutable para `/fonts/*` y `/images/*`.
 
-### Pasos en Vercel
-1. Sube tus cambios a GitHub (`git push`).
-2. En **Vercel → Project Settings → Environment Variables**, agrega únicamente las dos variables públicas de Supabase:
-   - `VITE_SUPABASE_URL` = URL de tu proyecto Supabase
-   - `VITE_SUPABASE_PUBLISHABLE_KEY` = llave pública `sb_publishable_...`
-   *(Nunca agregues `service_role` ni códigos de administrador en variables del frontend).*
-3. Despliega con el preset **Vite** (`Build Command: npm run build`, `Output Directory: dist`).
+### Pasos para conectar el backend de Supabase en Vercel
+1. Verifica con `git status` que ningún archivo `.env*` (`.env.local`, `.env.example`) esté siendo rastreado por Git y sube los cambios a GitHub (`git push`).
+2. En **Vercel → tu proyecto → Settings → Environment Variables**, agrega las variables de conexión al backend de Supabase (aplica para **Production**, **Preview** y **Development**):
+   - `VITE_SUPABASE_URL` = URL HTTPS de tu proyecto Supabase (`https://<tu-proyecto>.supabase.co`)
+   - `VITE_SUPABASE_ANON_KEY` = llave pública `anon` de Supabase *(o alternativamente `VITE_SUPABASE_PUBLISHABLE_KEY` con formato `sb_publishable_...`; el cliente acepta cualquiera de las dos)*.
+   *(Nunca agregues `service_role` ni el código de administrador en las variables de entorno de Vercel).*
+3. Verifica el preset **Vite** en **Settings → Build & Development Settings**:
+   - **Build Command:** `npm run build`
+   - **Output Directory:** `dist`
+4. Ve a la pestaña **Deployments** y ejecuta **Redeploy** (sin caché) para que Vite inyecte las variables recién configuradas en el bundle de producción.
+5. Verifica en el dominio desplegado:
+   - `/carta` carga las 16 categorías y 196 platos desde Supabase.
+   - `/reservas` inicia en `0` reservas para un visitante nuevo y permite crear/cancelar/reactivar en 20 s.
+   - `/admin` solicita el código único de acceso validado vía RPC contra `private.admin_secrets` en Supabase.
 
 ### Códigos QR recomendados
 - **Mesas físicas:** `https://<tu-dominio>/carta` (entrada directa a la carta en < 1 segundo).
