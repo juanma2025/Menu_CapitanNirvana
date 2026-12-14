@@ -10,7 +10,7 @@ Aplicación web modular construida con **React + TypeScript + Vite + Tailwind CS
 1. **Landing Cinematográfica (`/`)**: portada sobria (`Gastrobar Capitán Nirvana`) con emblema oficial, Los 6 Imperdibles en bento Liquid Glass, Almuerzos & Tiquetera, sede y footer social.
 2. **Carta Digital QR (`/carta`)**: acceso directo sin hero (< 1 s), 16 categorías y 196 referencias con precios exactos en COP en blanco puro (`#FFFFFF`), barra sticky con scroll-spy automático, filtros en Apple Bottom Sheet, vista dual (`Carta Rock` / `Tarjetas Glass`), detalle por plato y **Ruleta Rockera**.
 3. **Sistema de Reservas (Drawer Global y `/reservas`)**: calendario mensual interactivo, franjas agrupadas con disponibilidad anonimizada en vivo, zonas, Pase VIP estilo Apple Wallet con envío a WhatsApp y ventana de gracia de **20 segundos** aplicada en servidor (Postgres) para reactivar reservas canceladas.
-4. **Panel Administrador (`/admin`)**: protegido por un código único de verificación validado exclusivamente en Supabase (sin correo, sin OTP y sin secretos en el frontend), con carga diferida `React.lazy`, CRUD completo de productos/precios, categorías, disponibilidad (`Disponible / Agotado / Oculto`), editor de destacados/almuerzos, agenda de reservas por horario y respaldo JSON.
+4. **Panel Administrador (`/admin`)**: protegido por un código único de verificación validado exclusivamente en Supabase (sin correo, sin OTP y sin secretos en el frontend), con carga diferida `React.lazy`, CRUD completo de productos/precios, categorías, disponibilidad (`Disponible / Agotado / Oculto`), editor de destacados/almuerzos y agenda de reservas por horario.
 
 ---
 
