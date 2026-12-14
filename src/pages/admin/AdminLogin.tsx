@@ -2,25 +2,35 @@ import { ArrowLeft, Eye, EyeOff, Lock, ShieldCheck } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../../context/useApp';
-import { getExpectedAdminPin } from '../../services/adminAuth';
+import { adminAuth } from '../../services/adminAuth';
 
 interface AdminLoginProps {
-  onSuccess: () => void;
+  onSuccess: () => Promise<void> | void;
 }
 
 export function AdminLogin({ onSuccess }: AdminLoginProps) {
   const { siteConfig } = useApp();
-  const [pin, setPin] = useState('');
-  const [showPin, setShowPin] = useState(false);
+  const [code, setCode] = useState('');
+  const [showCode, setShowCode] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (pin.trim() === getExpectedAdminPin()) {
-      setError('');
-      onSuccess();
-    } else {
-      setError('PIN incorrecto. Verifica la clave de administración.');
+    if (!code.trim() || submitting) return;
+
+    setSubmitting(true);
+    setError('');
+    try {
+      const result = await adminAuth.login(code);
+      if (result.ok) {
+        setCode('');
+        await onSuccess();
+      } else {
+        setError(result.error || 'Código de acceso incorrecto.');
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -40,18 +50,18 @@ export function AdminLogin({ onSuccess }: AdminLoginProps) {
               PANEL ADMINISTRADOR
             </h1>
             <p className="text-xs text-zinc-400 mt-1">
-              Gestión de Carta Digital, Precios, Reservas y Respaldos
+              Acceso protegido por verificación en servidor y RLS
             </p>
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="relative z-10 space-y-4">
+        <form onSubmit={(e) => void handleSubmit(e)} className="relative z-10 space-y-4">
           <div className="space-y-1.5">
             <label
-              htmlFor="admin-pin-input"
+              htmlFor="admin-code-input"
               className="text-xs font-bold uppercase tracking-wider text-zinc-400 block"
             >
-              PIN de acceso
+              Código único de verificación
             </label>
             <div className="relative">
               <Lock
@@ -59,25 +69,26 @@ export function AdminLogin({ onSuccess }: AdminLoginProps) {
                 aria-hidden="true"
               />
               <input
-                id="admin-pin-input"
-                type={showPin ? 'text' : 'password'}
-                value={pin}
+                id="admin-code-input"
+                type={showCode ? 'text' : 'password'}
+                value={code}
                 onChange={(e) => {
-                  setPin(e.target.value);
+                  setCode(e.target.value);
                   if (error) setError('');
                 }}
                 autoFocus
+                autoComplete="current-password"
                 required
-                placeholder="Ingresa el PIN"
-                className="w-full h-11 pl-10 pr-11 rounded-2xl text-sm font-semibold tracking-widest border border-white/18 bg-black/55 text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-[#ff1f32]/70"
+                placeholder="Ingresa el código de acceso"
+                className="w-full h-11 pl-10 pr-11 rounded-2xl text-sm font-semibold tracking-wider border border-white/18 bg-black/55 text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-[#ff1f32]/70"
               />
               <button
                 type="button"
-                onClick={() => setShowPin((s) => !s)}
+                onClick={() => setShowCode((s) => !s)}
                 className="cursor-pointer absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white"
-                aria-label={showPin ? 'Ocultar PIN' : 'Mostrar PIN'}
+                aria-label={showCode ? 'Ocultar código' : 'Mostrar código'}
               >
-                {showPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                {showCode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
           </div>
@@ -93,16 +104,12 @@ export function AdminLogin({ onSuccess }: AdminLoginProps) {
 
           <button
             type="submit"
-            className="w-full cn-btn-crimson cursor-pointer h-11 rounded-2xl text-sm font-bold text-white border border-white/20 inline-flex items-center justify-center gap-2"
+            disabled={submitting}
+            className="w-full cn-btn-crimson cursor-pointer disabled:opacity-60 h-11 rounded-2xl text-sm font-bold text-white border border-white/20 inline-flex items-center justify-center gap-2"
           >
             <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-            <span>Ingresar al Panel</span>
+            <span>{submitting ? 'Verificando...' : 'Ingresar al Panel'}</span>
           </button>
-
-          <p className="text-[11px] text-center text-zinc-400 leading-relaxed">
-            Entorno local listo para conectar autenticación real. PIN inicial por defecto:{' '}
-            <code className="px-1.5 py-0.5 rounded bg-white/10 text-white font-mono">2006</code>
-          </p>
         </form>
 
         <div className="relative z-10 pt-3 border-t border-white/12 text-center">

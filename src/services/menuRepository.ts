@@ -1,30 +1,145 @@
 import { CATEGORIES_SEED } from '../data/categoriesSeed';
 import { MENU_ITEMS_SEED } from '../data/menuSeed';
 import { SITE_CONFIG_SEED } from '../data/siteConfigSeed';
-import type { AvailabilityStatus, MenuCategory, MenuItem, SiteConfig } from '../types';
+import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabaseClient';
+import type {
+  AvailabilityStatus,
+  CategoryIconKey,
+  MenuCategory,
+  MenuItem,
+  MenuTag,
+  MenuVariant,
+  MenuWorld,
+  SiteConfig,
+} from '../types';
 
-const KEYS = {
-  CATEGORIES: 'cn_categories_v2',
-  ITEMS: 'cn_menu_items_v2',
-  SITE_CONFIG: 'cn_site_config_v2',
-  FAVORITES: 'cn_favorites_v2',
-} as const;
+const FAVORITES_STORAGE_KEY = 'cn_favorites_v2';
 
-function readStorage<T>(key: string, fallback: T): T {
+interface DbCategoryRow {
+  id: string;
+  name: string;
+  subtitle: string;
+  world: MenuWorld;
+  ribbon: string;
+  ribbon2: string;
+  icon: CategoryIconKey;
+  col_headers: [string, string] | null;
+  sort_order: number;
+}
+
+interface DbMenuItemRow {
+  id: string;
+  cat: string;
+  name: string;
+  price: number;
+  custom_price_label: string | null;
+  subcat: string | null;
+  tags: MenuTag[] | null;
+  badge: string | null;
+  stones: boolean;
+  chili: boolean;
+  acdc: boolean;
+  variants_label: string | null;
+  variants: MenuVariant[] | null;
+  options_label: string | null;
+  options: string[] | null;
+  description: string;
+  image_url: string | null;
+  status: AvailabilityStatus;
+  sort_order: number;
+}
+
+function mapRowToCategory(row: DbCategoryRow): MenuCategory {
+  return {
+    id: row.id,
+    name: row.name,
+    subtitle: row.subtitle ?? '',
+    world: row.world,
+    ribbon: row.ribbon,
+    ribbon2: row.ribbon2,
+    icon: row.icon,
+    colHeaders: row.col_headers ?? null,
+    order: row.sort_order,
+  };
+}
+
+function mapCategoryToRow(cat: MenuCategory): DbCategoryRow {
+  return {
+    id: cat.id,
+    name: cat.name,
+    subtitle: cat.subtitle ?? '',
+    world: cat.world,
+    ribbon: cat.ribbon,
+    ribbon2: cat.ribbon2,
+    icon: cat.icon,
+    col_headers: cat.colHeaders ?? null,
+    sort_order: cat.order,
+  };
+}
+
+function mapRowToItem(row: DbMenuItemRow): MenuItem {
+  return {
+    id: row.id,
+    cat: row.cat,
+    name: row.name,
+    price: row.price,
+    customPriceLabel: row.custom_price_label ?? undefined,
+    subcat: row.subcat ?? undefined,
+    tags: Array.isArray(row.tags) ? row.tags : [],
+    badge: row.badge ?? undefined,
+    stones: Boolean(row.stones),
+    chili: Boolean(row.chili),
+    acdc: Boolean(row.acdc),
+    variantsLabel: row.variants_label ?? undefined,
+    variants: Array.isArray(row.variants) && row.variants.length > 0 ? row.variants : undefined,
+    optionsLabel: row.options_label ?? undefined,
+    options: Array.isArray(row.options) && row.options.length > 0 ? row.options : undefined,
+    desc: row.description ?? '',
+    imageUrl: row.image_url ?? undefined,
+    status: row.status ?? 'available',
+  };
+}
+
+function mapItemToRow(item: MenuItem, sortOrder?: number): DbMenuItemRow {
+  return {
+    id: item.id,
+    cat: item.cat,
+    name: item.name,
+    price: item.price,
+    custom_price_label: item.customPriceLabel ?? null,
+    subcat: item.subcat ?? null,
+    tags: item.tags ?? [],
+    badge: item.badge ?? null,
+    stones: Boolean(item.stones),
+    chili: Boolean(item.chili),
+    acdc: Boolean(item.acdc),
+    variants_label: item.variantsLabel ?? null,
+    variants: item.variants && item.variants.length > 0 ? item.variants : null,
+    options_label: item.optionsLabel ?? null,
+    options: item.options && item.options.length > 0 ? item.options : null,
+    description: item.desc ?? '',
+    image_url: item.imageUrl ?? null,
+    status: item.status ?? 'available',
+    sort_order: sortOrder ?? 0,
+  };
+}
+
+function readLocalFavorites(): string[] {
   try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return fallback;
-    return JSON.parse(raw) as T;
+    const raw = localStorage.getItem(FAVORITES_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
   } catch {
-    return fallback;
+    return [];
   }
 }
 
-function writeStorage<T>(key: string, value: T): void {
+function writeLocalFavorites(ids: string[]): void {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(ids));
   } catch {
-    // Storage quota or private mode fallback
+    // ignore storage errors
   }
 }
 
@@ -53,111 +168,124 @@ export interface MenuRepository {
   }>;
 }
 
-/**
- * LocalStorage implementation of MenuRepository.
- * Designed with async Promise signatures so swapping to Supabase/Firebase
- * requires changing only this file without touching UI components.
- */
 export const menuRepository: MenuRepository = {
   async getCategories() {
-    const cats = readStorage<MenuCategory[]>(KEYS.CATEGORIES, CATEGORIES_SEED);
-    if (!Array.isArray(cats) || cats.length === 0) {
-      writeStorage(KEYS.CATEGORIES, CATEGORIES_SEED);
+    if (!isSupabaseConfigured()) return [...CATEGORIES_SEED].sort((a, b) => a.order - b.order);
+
+    const supabase = getSupabaseClient();
+    const { data, error } = await supabase
+      .from('menu_categories')
+      .select('*')
+      .order('sort_order', { ascending: true });
+
+    if (error || !data || data.length === 0) {
       return [...CATEGORIES_SEED].sort((a, b) => a.order - b.order);
     }
-    return [...cats].sort((a, b) => a.order - b.order);
+
+    return (data as DbCategoryRow[]).map(mapRowToCategory);
   },
 
   async saveCategory(category) {
-    const current = await this.getCategories();
-    const idx = current.findIndex((c) => c.id === category.id);
-    const next =
-      idx >= 0
-        ? current.map((c) => (c.id === category.id ? category : c))
-        : [...current, { ...category, order: category.order || current.length + 1 }];
-    const sorted = [...next].sort((a, b) => a.order - b.order);
-    writeStorage(KEYS.CATEGORIES, sorted);
-    return sorted;
+    const supabase = getSupabaseClient();
+    const { error } = await supabase
+      .from('menu_categories')
+      .upsert(mapCategoryToRow(category), { onConflict: 'id' });
+    if (error) throw new Error(error.message);
+    return this.getCategories();
   },
 
   async deleteCategory(categoryId) {
-    const current = await this.getCategories();
-    const next = current.filter((c) => c.id !== categoryId);
-    writeStorage(KEYS.CATEGORIES, next);
-    return next;
+    const supabase = getSupabaseClient();
+    const { error } = await supabase.from('menu_categories').delete().eq('id', categoryId);
+    if (error) throw new Error(error.message);
+    return this.getCategories();
   },
 
   async replaceCategories(categories) {
-    const sorted = [...categories].sort((a, b) => a.order - b.order);
-    writeStorage(KEYS.CATEGORIES, sorted);
-    return sorted;
+    const supabase = getSupabaseClient();
+    const rows = categories.map((c, idx) =>
+      mapCategoryToRow({ ...c, order: c.order || idx + 1 })
+    );
+    const { error } = await supabase
+      .from('menu_categories')
+      .upsert(rows, { onConflict: 'id' });
+    if (error) throw new Error(error.message);
+    return this.getCategories();
   },
 
   async getItems() {
-    const items = readStorage<MenuItem[]>(KEYS.ITEMS, MENU_ITEMS_SEED);
-    if (!Array.isArray(items) || items.length === 0) {
-      writeStorage(KEYS.ITEMS, MENU_ITEMS_SEED);
+    if (!isSupabaseConfigured()) return [...MENU_ITEMS_SEED];
+
+    const supabase = getSupabaseClient();
+    const { data, error } = await supabase
+      .from('menu_items')
+      .select('*')
+      .order('sort_order', { ascending: true })
+      .order('name', { ascending: true });
+
+    if (error || !data) {
       return [...MENU_ITEMS_SEED];
     }
-    return items.map((item) => ({
-      ...item,
-      status: item.status ?? 'available',
-    }));
+
+    return (data as DbMenuItemRow[]).map(mapRowToItem);
   },
 
   async saveItem(item) {
-    const current = await this.getItems();
-    const normalized: MenuItem = {
-      ...item,
-      status: item.status ?? 'available',
-    };
-    const idx = current.findIndex((i) => i.id === normalized.id);
-    const next =
-      idx >= 0
-        ? current.map((i) => (i.id === normalized.id ? normalized : i))
-        : [normalized, ...current];
-    writeStorage(KEYS.ITEMS, next);
-    return next;
+    const supabase = getSupabaseClient();
+    const existing = await this.getItems();
+    const existingIdx = existing.findIndex((i) => i.id === item.id);
+    const sortOrder = existingIdx >= 0 ? existingIdx + 1 : 0;
+
+    const { error } = await supabase
+      .from('menu_items')
+      .upsert(mapItemToRow(item, sortOrder), { onConflict: 'id' });
+    if (error) throw new Error(error.message);
+    return this.getItems();
   },
 
   async updateItemStatus(itemId, status) {
-    const current = await this.getItems();
-    const next = current.map((item) =>
-      item.id === itemId ? { ...item, status } : item
-    );
-    writeStorage(KEYS.ITEMS, next);
-    return next;
+    const supabase = getSupabaseClient();
+    const { error } = await supabase
+      .from('menu_items')
+      .update({ status, updated_at: new Date().toISOString() })
+      .eq('id', itemId);
+    if (error) throw new Error(error.message);
+    return this.getItems();
   },
 
   async deleteItem(itemId) {
-    const current = await this.getItems();
-    const next = current.filter((i) => i.id !== itemId);
-    writeStorage(KEYS.ITEMS, next);
-    return next;
+    const supabase = getSupabaseClient();
+    const { error } = await supabase.from('menu_items').delete().eq('id', itemId);
+    if (error) throw new Error(error.message);
+    return this.getItems();
   },
 
   async replaceItems(items) {
-    const normalized = items.map((item) => ({
-      ...item,
-      status: item.status ?? 'available',
-    }));
-    writeStorage(KEYS.ITEMS, normalized);
-    return normalized;
+    const supabase = getSupabaseClient();
+    const rows = items.map((item, idx) => mapItemToRow(item, idx + 1));
+    const { error } = await supabase.from('menu_items').upsert(rows, { onConflict: 'id' });
+    if (error) throw new Error(error.message);
+    return this.getItems();
   },
 
   async getSiteConfig() {
-    const cfg = readStorage<SiteConfig>(KEYS.SITE_CONFIG, SITE_CONFIG_SEED);
-    if (!cfg || !cfg.brandName) {
-      writeStorage(KEYS.SITE_CONFIG, SITE_CONFIG_SEED);
-      return SITE_CONFIG_SEED;
+    if (!isSupabaseConfigured()) return { ...SITE_CONFIG_SEED };
+
+    const supabase = getSupabaseClient();
+    const { data, error } = await supabase
+      .from('site_config')
+      .select('config')
+      .eq('id', 1)
+      .maybeSingle();
+
+    if (error || !data?.config) {
+      return { ...SITE_CONFIG_SEED };
     }
-    const addressMigrated = cfg.address === 'C.C. Galerías Super Éxito';
-    const mapsMigrated = Boolean(cfg.mapsUrl?.includes('Galerias+Super+Exito'));
-    const merged: SiteConfig = {
+
+    const cfg = data.config as Partial<SiteConfig>;
+    return {
       ...SITE_CONFIG_SEED,
       ...cfg,
-      address: addressMigrated ? SITE_CONFIG_SEED.address : cfg.address,
-      mapsUrl: mapsMigrated ? SITE_CONFIG_SEED.mapsUrl : cfg.mapsUrl,
       lunch: {
         ...SITE_CONFIG_SEED.lunch,
         ...(cfg.lunch ?? {}),
@@ -167,35 +295,35 @@ export const menuRepository: MenuRepository = {
           ? cfg.featuredHighlights
           : SITE_CONFIG_SEED.featuredHighlights,
     };
-    if (addressMigrated || mapsMigrated) {
-      writeStorage(KEYS.SITE_CONFIG, merged);
-    }
-    return merged;
   },
 
   async saveSiteConfig(config) {
-    writeStorage(KEYS.SITE_CONFIG, config);
+    const supabase = getSupabaseClient();
+    const { error } = await supabase
+      .from('site_config')
+      .upsert({ id: 1, config, updated_at: new Date().toISOString() }, { onConflict: 'id' });
+    if (error) throw new Error(error.message);
     return config;
   },
 
   async getFavorites() {
-    const favs = readStorage<string[]>(KEYS.FAVORITES, []);
-    return Array.isArray(favs) ? favs : [];
+    return readLocalFavorites();
   },
 
   async saveFavorites(ids) {
-    writeStorage(KEYS.FAVORITES, ids);
+    writeLocalFavorites(ids);
     return ids;
   },
 
   async resetMenuDefaults() {
-    writeStorage(KEYS.CATEGORIES, CATEGORIES_SEED);
-    writeStorage(KEYS.ITEMS, MENU_ITEMS_SEED);
-    writeStorage(KEYS.SITE_CONFIG, SITE_CONFIG_SEED);
-    return {
-      categories: [...CATEGORIES_SEED],
-      items: [...MENU_ITEMS_SEED],
-      siteConfig: { ...SITE_CONFIG_SEED },
-    };
+    await this.replaceCategories(CATEGORIES_SEED);
+    await this.replaceItems(MENU_ITEMS_SEED);
+    await this.saveSiteConfig(SITE_CONFIG_SEED);
+    const [categories, items, siteConfig] = await Promise.all([
+      this.getCategories(),
+      this.getItems(),
+      this.getSiteConfig(),
+    ]);
+    return { categories, items, siteConfig };
   },
 };

@@ -138,6 +138,12 @@ export interface FullBackupPayload {
 
 export type MenuLayoutMode = 'carta' | 'cards';
 
+export interface PublicAvailabilitySlot {
+  date: string; // YYYY-MM-DD
+  time: string;
+  bookingsCount: number;
+}
+
 export interface TimeSlotGroup {
   id: 'almuerzo' | 'tarde' | 'noche';
   label: string;

@@ -32,10 +32,10 @@ const ALL_STATUSES: ReservationStatus[] = [
 
 export function AdminReservationsManager() {
   const {
-    reservations,
-    createReservation,
-    updateReservationStatus,
-    deleteReservation,
+    adminReservations: reservations,
+    createAdminReservation: createReservation,
+    updateReservationStatusAdmin: updateReservationStatus,
+    deleteReservationAdmin: deleteReservation,
   } = useApp();
 
   const [todayYMD] = useState(() => getTodayYMD());

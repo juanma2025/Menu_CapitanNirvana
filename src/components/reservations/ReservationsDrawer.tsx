@@ -33,7 +33,7 @@ export function ReservationsContent({
   initialTab = 'new',
   prefillNote = '',
 }: ReservationsContentProps) {
-  const { reservations, createReservation } = useApp();
+  const { reservations, publicAvailability, createReservation } = useApp();
 
   const [tab, setTab] = useState<'new' | 'list'>(initialTab);
   const [calYear, setCalYear] = useState(() => new Date().getFullYear());
@@ -47,6 +47,7 @@ export function ReservationsContent({
   const [phone, setPhone] = useState('');
   const [notes, setNotes] = useState(prefillNote);
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   const [confirmedPass, setConfirmedPass] = useState<Reservation | null>(null);
 
   const nowMs = useCancelGraceClock(reservations);
@@ -60,6 +61,7 @@ export function ReservationsContent({
     if (!name.trim() || !phone.trim() || submitting) return;
 
     setSubmitting(true);
+    setSubmitError('');
     try {
       const created = await createReservation({
         date: selectedDate,
@@ -76,6 +78,10 @@ export function ReservationsContent({
       setName('');
       setPhone('');
       setNotes('');
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error ? err.message : 'No se pudo registrar la reserva. Intenta de nuevo.'
+      );
     } finally {
       setSubmitting(false);
     }
@@ -140,6 +146,7 @@ export function ReservationsContent({
               month={calMonth}
               selectedDate={selectedDate}
               reservations={reservations}
+              availability={publicAvailability}
               onChangeMonth={(y, m) => {
                 setCalYear(y);
                 setCalMonth(m);
@@ -151,6 +158,7 @@ export function ReservationsContent({
               selectedDate={selectedDate}
               selectedTime={selectedTime}
               reservations={reservations}
+              availability={publicAvailability}
               onSelectTime={setSelectedTime}
             />
 
@@ -298,6 +306,15 @@ export function ReservationsContent({
                   className="w-full h-11 px-3.5 rounded-2xl text-xs sm:text-sm border border-white/15 bg-white/[0.05] text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-[#ff1f32]/65"
                 />
               </div>
+
+              {submitError ? (
+                <div
+                  role="alert"
+                  className="rounded-xl px-3.5 py-2.5 text-xs font-semibold bg-red-600/20 text-red-200 border border-red-500/40"
+                >
+                  {submitError}
+                </div>
+              ) : null}
 
               <button
                 type="submit"

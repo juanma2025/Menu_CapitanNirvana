@@ -9,6 +9,7 @@ import {
 import { CATEGORIES_SEED } from '../data/categoriesSeed';
 import { MENU_ITEMS_SEED } from '../data/menuSeed';
 import { SITE_CONFIG_SEED } from '../data/siteConfigSeed';
+import { adminAuth } from '../services/adminAuth';
 import { backupService } from '../services/backupService';
 import { menuRepository } from '../services/menuRepository';
 import {
@@ -19,10 +20,12 @@ import type {
   AvailabilityStatus,
   MenuCategory,
   MenuItem,
+  PublicAvailabilitySlot,
   Reservation,
   ReservationStatus,
   SiteConfig,
 } from '../types';
+import { addDays, toYMD } from '../utils/formatters';
 import {
   AppContext,
   type AppContextValue,
@@ -30,12 +33,22 @@ import {
   type ReservationsDrawerState,
 } from './useApp';
 
+function getAvailabilityDateRange(): { fromDate: string; toDate: string } {
+  const today = new Date();
+  return {
+    fromDate: toYMD(today),
+    toDate: toYMD(addDays(today, 90)),
+  };
+}
+
 export function AppProvider({ children }: { children: ReactNode }) {
   const [isHydrated, setIsHydrated] = useState(false);
   const [categories, setCategories] = useState<MenuCategory[]>(CATEGORIES_SEED);
   const [items, setItems] = useState<MenuItem[]>(MENU_ITEMS_SEED);
   const [siteConfig, setSiteConfig] = useState<SiteConfig>(SITE_CONFIG_SEED);
   const [reservations, setReservations] = useState<Reservation[]>([]);
+  const [publicAvailability, setPublicAvailability] = useState<PublicAvailabilitySlot[]>([]);
+  const [adminReservations, setAdminReservations] = useState<Reservation[]>([]);
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
 
   const [islandNotice, setIslandNotice] = useState<IslandNotice | null>(null);
@@ -49,22 +62,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [isRouletteOpen, setIsRouletteOpen] = useState(false);
   const [activeDetailItemId, setActiveDetailItemId] = useState<string | null>(null);
 
-  // Hydrate asynchronously from decoupled repositories
+  const refreshAvailability = useCallback(async () => {
+    const { fromDate, toDate } = getAvailabilityDateRange();
+    const slots = await reservationsRepository.getPublicAvailability(fromDate, toDate);
+    setPublicAvailability(slots);
+  }, []);
+
+  // Hydrate asynchronously from Supabase repositories
   useEffect(() => {
     let active = true;
     async function hydrate() {
-      const [cats, menuItems, config, resList, favs] = await Promise.all([
+      const { fromDate, toDate } = getAvailabilityDateRange();
+      const [cats, menuItems, config, guestRes, avail, favs] = await Promise.all([
         menuRepository.getCategories(),
         menuRepository.getItems(),
         menuRepository.getSiteConfig(),
-        reservationsRepository.getAll(),
+        reservationsRepository.getGuestReservations(),
+        reservationsRepository.getPublicAvailability(fromDate, toDate),
         menuRepository.getFavorites(),
       ]);
       if (!active) return;
       setCategories(cats);
       setItems(menuItems);
       setSiteConfig(config);
-      setReservations(resList);
+      setReservations(guestRes);
+      setPublicAvailability(avail);
       setFavoriteIds(favs);
       setIsHydrated(true);
     }
@@ -103,8 +125,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         initialTab: tab,
         prefillNote,
       });
+      void refreshAvailability();
     },
-    []
+    [refreshAvailability]
   );
 
   const closeReservationsDrawer = useCallback(() => {
@@ -133,6 +156,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const refreshAdminData = useCallback(async () => {
+    const [cats, allItems, config, allRes] = await Promise.all([
+      menuRepository.getCategories(),
+      menuRepository.getItems(),
+      menuRepository.getSiteConfig(),
+      reservationsRepository.getAllAdmin(),
+    ]);
+    setCategories(cats);
+    setItems(allItems);
+    setSiteConfig(config);
+    setAdminReservations(allRes);
+    await refreshAvailability();
+  }, [refreshAvailability]);
+
+  const clearAdminData = useCallback(async () => {
+    setAdminReservations([]);
+    const [publicItems, guestRes] = await Promise.all([
+      menuRepository.getItems(),
+      reservationsRepository.getGuestReservations(),
+    ]);
+    setItems(publicItems);
+    setReservations(guestRes);
+  }, []);
+
+  // Admin Menu CRUD
   const saveItem = useCallback(
     async (item: MenuItem) => {
       const next = await menuRepository.saveItem(item);
@@ -186,45 +234,97 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [flashIsland]
   );
 
+  // Guest Reservation Actions
   const createReservation = useCallback(
     async (input: CreateReservationInput) => {
-      const { reservation, all } = await reservationsRepository.create(input);
-      setReservations(all);
+      const { reservation } = await reservationsRepository.createGuest(input);
+      const guestList = await reservationsRepository.getGuestReservations();
+      setReservations(guestList);
+      if (adminAuth.hasLocalToken()) {
+        const allAdmin = await reservationsRepository.getAllAdmin();
+        setAdminReservations(allAdmin);
+      }
+      await refreshAvailability();
       flashIsland(`Reserva ${reservation.code} · ${reservation.time}`, 'CONFIRMADA');
       return reservation;
     },
-    [flashIsland]
+    [flashIsland, refreshAvailability]
   );
 
-  const updateReservationStatus = useCallback(
-    async (code: string, status: ReservationStatus) => {
-      const next = await reservationsRepository.updateStatus(code, status);
-      setReservations(next);
-      if (status === 'cancelada') {
-        flashIsland(`Reserva ${code} cancelada · 20s para reactivar`, 'CANCELADA');
-      } else {
-        flashIsland(`Reserva ${code} actualizada`, status.toUpperCase());
+  const guestCancelReservation = useCallback(
+    async (code: string, phone: string) => {
+      await reservationsRepository.guestCancel(code, phone);
+      const guestList = await reservationsRepository.getGuestReservations();
+      setReservations(guestList);
+      if (adminAuth.hasLocalToken()) {
+        setAdminReservations(await reservationsRepository.getAllAdmin());
       }
+      await refreshAvailability();
+      flashIsland(`Reserva ${code} cancelada · 20s para reactivar`, 'CANCELADA');
     },
-    [flashIsland]
+    [flashIsland, refreshAvailability]
   );
 
-  const updateReservation = useCallback(
-    async (reservation: Reservation) => {
-      const next = await reservationsRepository.updateReservation(reservation);
-      setReservations(next);
-      flashIsland(`Reserva ${reservation.code} editada`, 'ADMIN');
+  const guestReactivateReservation = useCallback(
+    async (code: string, phone: string) => {
+      await reservationsRepository.guestReactivate(code, phone);
+      const guestList = await reservationsRepository.getGuestReservations();
+      setReservations(guestList);
+      if (adminAuth.hasLocalToken()) {
+        setAdminReservations(await reservationsRepository.getAllAdmin());
+      }
+      await refreshAvailability();
+      flashIsland(`Reserva ${code} reactivada`, 'CONFIRMADA');
     },
-    [flashIsland]
+    [flashIsland, refreshAvailability]
   );
 
-  const deleteReservation = useCallback(
+  const lookupGuestReservation = useCallback(
+    async (code: string, phoneLast4: string) => {
+      const found = await reservationsRepository.lookupGuestReservation(code, phoneLast4);
+      if (found) {
+        const guestList = await reservationsRepository.getGuestReservations();
+        setReservations(guestList);
+      }
+      return found;
+    },
+    []
+  );
+
+  // Admin Reservations CRUD
+  const createAdminReservation = useCallback(
+    async (input: CreateReservationInput) => {
+      const { reservation, all } = await reservationsRepository.createAdmin(input);
+      setAdminReservations(all);
+      await refreshAvailability();
+      flashIsland(`Reserva ${reservation.code} registrada`, 'ADMIN');
+      return reservation;
+    },
+    [flashIsland, refreshAvailability]
+  );
+
+  const updateReservationStatusAdmin = useCallback(
+    async (code: string, status: ReservationStatus) => {
+      const next = await reservationsRepository.updateStatusAdmin(code, status);
+      setAdminReservations(next);
+      const guestList = await reservationsRepository.getGuestReservations();
+      setReservations(guestList);
+      await refreshAvailability();
+      flashIsland(`Reserva ${code} actualizada`, status.toUpperCase());
+    },
+    [flashIsland, refreshAvailability]
+  );
+
+  const deleteReservationAdmin = useCallback(
     async (code: string) => {
-      const next = await reservationsRepository.deleteReservation(code);
-      setReservations(next);
+      const next = await reservationsRepository.deleteReservationAdmin(code);
+      setAdminReservations(next);
+      const guestList = await reservationsRepository.getGuestReservations();
+      setReservations(guestList);
+      await refreshAvailability();
       flashIsland(`Reserva ${code} eliminada`, 'ADMIN');
     },
-    [flashIsland]
+    [flashIsland, refreshAvailability]
   );
 
   const exportBackup = useCallback(async () => {
@@ -237,22 +337,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setCategories(restored.categories);
       setItems(restored.items);
       setSiteConfig(restored.siteConfig);
-      setReservations(restored.reservations);
+      setAdminReservations(restored.reservations);
+      await refreshAvailability();
       flashIsland('Respaldo JSON restaurado', 'BACKUP');
     },
-    [flashIsland]
+    [flashIsland, refreshAvailability]
   );
 
   const resetAllDefaults = useCallback(async () => {
-    const [menuRes, resList] = await Promise.all([
-      menuRepository.resetMenuDefaults(),
-      reservationsRepository.resetDefaults(),
-    ]);
+    const menuRes = await menuRepository.resetMenuDefaults();
     setCategories(menuRes.categories);
     setItems(menuRes.items);
     setSiteConfig(menuRes.siteConfig);
-    setReservations(resList);
-    flashIsland('Datos de fábrica restaurados', 'RESET');
+    flashIsland('Carta de fábrica restaurada', 'RESET');
   }, [flashIsland]);
 
   const activeReservationCount = useMemo(
@@ -271,6 +368,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       siteConfig,
       reservations,
       activeReservationCount,
+      publicAvailability,
+      adminReservations,
       favorites,
       islandNotice,
       flashIsland,
@@ -284,6 +383,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       openItemDetail,
       closeItemDetail,
       toggleFavorite,
+      refreshAdminData,
+      clearAdminData,
       saveItem,
       updateItemStatus,
       deleteItem,
@@ -291,9 +392,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       deleteCategory,
       saveSiteConfig,
       createReservation,
-      updateReservationStatus,
-      updateReservation,
-      deleteReservation,
+      guestCancelReservation,
+      guestReactivateReservation,
+      lookupGuestReservation,
+      createAdminReservation,
+      updateReservationStatusAdmin,
+      deleteReservationAdmin,
       exportBackup,
       importBackup,
       resetAllDefaults,
@@ -305,6 +409,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       siteConfig,
       reservations,
       activeReservationCount,
+      publicAvailability,
+      adminReservations,
       favorites,
       islandNotice,
       flashIsland,
@@ -318,6 +424,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       openItemDetail,
       closeItemDetail,
       toggleFavorite,
+      refreshAdminData,
+      clearAdminData,
       saveItem,
       updateItemStatus,
       deleteItem,
@@ -325,9 +433,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       deleteCategory,
       saveSiteConfig,
       createReservation,
-      updateReservationStatus,
-      updateReservation,
-      deleteReservation,
+      guestCancelReservation,
+      guestReactivateReservation,
+      lookupGuestReservation,
+      createAdminReservation,
+      updateReservationStatusAdmin,
+      deleteReservationAdmin,
       exportBackup,
       importBackup,
       resetAllDefaults,

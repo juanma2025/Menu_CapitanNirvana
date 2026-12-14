@@ -1,11 +1,13 @@
 import { Clock } from 'lucide-react';
-import type { Reservation } from '../../types';
+import { useMemo } from 'react';
+import type { PublicAvailabilitySlot, Reservation } from '../../types';
 import { TIME_SLOT_GROUPS } from '../../utils/formatters';
 
 interface TimeSlotPickerProps {
   selectedDate: string;
   selectedTime: string;
   reservations: Reservation[];
+  availability: PublicAvailabilitySlot[];
   onSelectTime: (slot: string) => void;
 }
 
@@ -13,11 +15,25 @@ export function TimeSlotPicker({
   selectedDate,
   selectedTime,
   reservations,
+  availability,
   onSelectTime,
 }: TimeSlotPickerProps) {
-  const dayBookings = reservations.filter(
-    (r) => r.date === selectedDate && r.status !== 'cancelada'
-  );
+  const slotCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of availability) {
+      if (item.date === selectedDate && item.bookingsCount > 0) {
+        map.set(item.time, item.bookingsCount);
+      }
+    }
+    if (map.size === 0) {
+      for (const r of reservations) {
+        if (r.date === selectedDate && r.status !== 'cancelada') {
+          map.set(r.time, (map.get(r.time) ?? 0) + 1);
+        }
+      }
+    }
+    return map;
+  }, [availability, reservations, selectedDate]);
 
   return (
     <div className="space-y-3">
@@ -38,7 +54,7 @@ export function TimeSlotPicker({
             <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
               {group.slots.map((slot) => {
                 const active = slot === selectedTime;
-                const countAtSlot = dayBookings.filter((b) => b.time === slot).length;
+                const countAtSlot = slotCounts.get(slot) ?? 0;
                 return (
                   <button
                     key={slot}

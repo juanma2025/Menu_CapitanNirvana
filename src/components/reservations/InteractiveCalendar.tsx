@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useMemo } from 'react';
-import type { Reservation } from '../../types';
+import type { PublicAvailabilitySlot, Reservation } from '../../types';
 import { formatDateEs, getTodayYMD } from '../../utils/formatters';
 
 interface InteractiveCalendarProps {
@@ -8,6 +8,7 @@ interface InteractiveCalendarProps {
   month: number; // 0-11
   selectedDate: string;
   reservations: Reservation[];
+  availability: PublicAvailabilitySlot[];
   onChangeMonth: (year: number, month: number) => void;
   onSelectDate: (ymd: string) => void;
 }
@@ -19,18 +20,22 @@ export function InteractiveCalendar({
   month,
   selectedDate,
   reservations,
+  availability,
   onChangeMonth,
   onSelectDate,
 }: InteractiveCalendarProps) {
   const todayYMD = getTodayYMD();
 
   const bookedDates = useMemo(() => {
-    return new Set(
-      reservations
-        .filter((r) => r.status !== 'cancelada')
-        .map((r) => r.date)
-    );
-  }, [reservations]);
+    const set = new Set<string>();
+    for (const slot of availability) {
+      if (slot.bookingsCount > 0) set.add(slot.date);
+    }
+    for (const r of reservations) {
+      if (r.status !== 'cancelada') set.add(r.date);
+    }
+    return set;
+  }, [reservations, availability]);
 
   const monthDate = new Date(year, month, 1);
   const rawMonthTitle = monthDate.toLocaleDateString('es-CO', {

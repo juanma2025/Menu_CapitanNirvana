@@ -8,11 +8,11 @@ export const backupService = {
       menuRepository.getCategories(),
       menuRepository.getItems(),
       menuRepository.getSiteConfig(),
-      reservationsRepository.getAll(),
+      reservationsRepository.getAllAdmin(),
     ]);
 
     return {
-      version: 2,
+      version: 3,
       exportedAt: new Date().toISOString(),
       categories,
       items,
@@ -36,15 +36,13 @@ export const backupService = {
       );
     }
 
-    const [categories, items, siteConfig, reservations] = await Promise.all([
-      menuRepository.replaceCategories(parsed.categories),
-      menuRepository.replaceItems(parsed.items),
-      menuRepository.saveSiteConfig(parsed.siteConfig),
-      reservationsRepository.replaceAll(parsed.reservations),
-    ]);
+    const categories = await menuRepository.replaceCategories(parsed.categories);
+    const items = await menuRepository.replaceItems(parsed.items);
+    const siteConfig = await menuRepository.saveSiteConfig(parsed.siteConfig);
+    const reservations = await reservationsRepository.replaceAllAdmin(parsed.reservations);
 
     return {
-      version: parsed.version ?? 2,
+      version: parsed.version ?? 3,
       exportedAt: parsed.exportedAt ?? new Date().toISOString(),
       categories,
       items,

@@ -13,8 +13,8 @@ import {
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../../context/useApp';
+import { adminAuth } from '../../services/adminAuth';
 import { getTodayYMD } from '../../utils/formatters';
-import { setCustomAdminPin } from '../../services/adminAuth';
 import { AdminMenuManager } from './AdminMenuManager';
 import { AdminReservationsManager } from './AdminReservationsManager';
 
@@ -24,7 +24,7 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
   const {
     categories,
     items,
-    reservations,
+    adminReservations: reservations,
     siteConfig,
     exportBackup,
     importBackup,
@@ -36,8 +36,10 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
     tone: 'ok' | 'error';
     text: string;
   } | null>(null);
-  const [newPin, setNewPin] = useState('');
-  const [pinSaved, setPinSaved] = useState(false);
+  const [currentCode, setCurrentCode] = useState('');
+  const [newCode, setNewCode] = useState('');
+  const [codeStatus, setCodeStatus] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
+  const [updatingCode, setUpdatingCode] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const todayYMD = getTodayYMD();
@@ -97,13 +99,29 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
     }
   };
 
-  const handleUpdatePin = (e: FormEvent) => {
+  const handleUpdateCode = async (e: FormEvent) => {
     e.preventDefault();
-    if (newPin.trim().length < 4) return;
-    setCustomAdminPin(newPin.trim());
-    setNewPin('');
-    setPinSaved(true);
-    window.setTimeout(() => setPinSaved(false), 2400);
+    if (!currentCode.trim() || newCode.trim().length < 8 || updatingCode) return;
+    setUpdatingCode(true);
+    setCodeStatus(null);
+    try {
+      const res = await adminAuth.changeAccessCode(currentCode, newCode);
+      if (res.ok) {
+        setCurrentCode('');
+        setNewCode('');
+        setCodeStatus({
+          tone: 'ok',
+          text: 'Código de acceso actualizado con cifrado bcrypt en Supabase. Otras sesiones fueron revocadas.',
+        });
+      } else {
+        setCodeStatus({
+          tone: 'err',
+          text: res.error || 'No se pudo actualizar el código de acceso.',
+        });
+      }
+    } finally {
+      setUpdatingCode(false);
+    }
   };
 
   return (
@@ -294,38 +312,54 @@ export function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                 </div>
               ) : null}
 
-              {/* PIN Management */}
+              {/* Access Code Rotation via Supabase bcrypt RPC */}
               <form
-                onSubmit={handleUpdatePin}
+                onSubmit={(e) => void handleUpdateCode(e)}
                 className="rounded-2xl p-5 border border-white/14 bg-white/[0.03] space-y-3"
               >
                 <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-zinc-300">
                   <KeyRound className="w-4 h-4 text-amber-400" aria-hidden="true" />
-                  <span>Cambiar PIN de acceso local</span>
+                  <span>Rotar código único de administrador (Supabase bcrypt)</span>
                 </div>
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <input
                     type="password"
-                    minLength={4}
-                    maxLength={20}
                     required
-                    value={newPin}
-                    onChange={(e) => setNewPin(e.target.value)}
-                    placeholder="Nuevo PIN (mín. 4 caracteres)"
-                    className="flex-1 min-w-[200px] h-10 px-3.5 rounded-xl text-xs sm:text-sm border border-white/15 bg-black/55 text-white"
+                    value={currentCode}
+                    onChange={(e) => setCurrentCode(e.target.value)}
+                    placeholder="Código actual"
+                    className="h-10 px-3.5 rounded-xl text-xs sm:text-sm border border-white/15 bg-black/55 text-white"
                   />
+                  <input
+                    type="password"
+                    minLength={8}
+                    maxLength={64}
+                    required
+                    value={newCode}
+                    onChange={(e) => setNewCode(e.target.value)}
+                    placeholder="Nuevo código (mín. 8 caracteres)"
+                    className="h-10 px-3.5 rounded-xl text-xs sm:text-sm border border-white/15 bg-black/55 text-white"
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
                   <button
                     type="submit"
-                    className="cn-press cursor-pointer h-10 px-4 rounded-xl bg-white text-zinc-950 text-xs font-extrabold"
+                    disabled={updatingCode}
+                    className="cn-press cursor-pointer disabled:opacity-60 h-10 px-4 rounded-xl bg-white text-zinc-950 text-xs font-extrabold"
                   >
-                    Actualizar PIN
+                    {updatingCode ? 'Actualizando...' : 'Actualizar código'}
                   </button>
+                  {codeStatus ? (
+                    <p
+                      className={`text-xs font-bold inline-flex items-center gap-1 ${
+                        codeStatus.tone === 'ok' ? 'text-emerald-400' : 'text-red-300'
+                      }`}
+                    >
+                      {codeStatus.tone === 'ok' ? <Check className="w-3.5 h-3.5" /> : null}
+                      <span>{codeStatus.text}</span>
+                    </p>
+                  ) : null}
                 </div>
-                {pinSaved ? (
-                  <p className="text-xs font-bold text-emerald-400 inline-flex items-center gap-1">
-                    <Check className="w-3.5 h-3.5" /> PIN actualizado en este navegador.
-                  </p>
-                ) : null}
               </form>
 
               {/* Factory Reset */}

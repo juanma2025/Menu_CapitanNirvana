@@ -1,6 +1,14 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { CalendarPlus, CalendarX2, RotateCcw, Search, Timer, XCircle } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import {
+  CalendarPlus,
+  CalendarX2,
+  KeyRound,
+  RotateCcw,
+  Search,
+  Timer,
+  XCircle,
+} from 'lucide-react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { useApp } from '../../context/useApp';
 import type { ReservationStatus } from '../../types';
 import {
@@ -18,17 +26,30 @@ interface ReservationLookupProps {
 }
 
 export function ReservationLookup({ nowMs, onCreateNew }: ReservationLookupProps) {
-  const { reservations, updateReservationStatus } = useApp();
+  const {
+    reservations,
+    guestCancelReservation,
+    guestReactivateReservation,
+    lookupGuestReservation,
+  } = useApp();
 
   const [query, setQuery] = useState('');
   const [dateFilter, setDateFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | ReservationStatus>('all');
+  const [actionError, setActionError] = useState('');
+  const [busyCode, setBusyCode] = useState<string | null>(null);
+
+  // Secure cross-device lookup (code CN-XXXX + last 4 digits of WhatsApp)
+  const [showRecovery, setShowRecovery] = useState(false);
+  const [recoverCode, setRecoverCode] = useState('');
+  const [recoverLast4, setRecoverLast4] = useState('');
+  const [recoverMsg, setRecoverMsg] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
+  const [recovering, setRecovering] = useState(false);
 
   const filtered = useMemo(() => {
     const q = normalizeText(query);
     return reservations
       .filter((r) => {
-        // Auto-hide cancelled reservations once the 20s reactivation window expires
         if (!isVisibleInUserLookup(r, nowMs)) return false;
         if (dateFilter && r.date !== dateFilter) return false;
         if (statusFilter !== 'all' && r.status !== statusFilter) return false;
@@ -45,6 +66,59 @@ export function ReservationLookup({ nowMs, onCreateNew }: ReservationLookupProps
 
   const hasFilters = Boolean(query.trim() || dateFilter || statusFilter !== 'all');
 
+  const handleCancel = async (code: string, phone: string) => {
+    setActionError('');
+    setBusyCode(code);
+    try {
+      await guestCancelReservation(code, phone);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'No se pudo cancelar la reserva.');
+    } finally {
+      setBusyCode(null);
+    }
+  };
+
+  const handleReactivate = async (code: string, phone: string) => {
+    setActionError('');
+    setBusyCode(code);
+    try {
+      await guestReactivateReservation(code, phone);
+    } catch (err) {
+      setActionError(
+        err instanceof Error
+          ? err.message
+          : 'El plazo de 20 segundos expiró. Crea una nueva reserva.'
+      );
+    } finally {
+      setBusyCode(null);
+    }
+  };
+
+  const handleRecoverSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!recoverCode.trim() || recoverLast4.replace(/\D/g, '').length < 4) return;
+    setRecovering(true);
+    setRecoverMsg(null);
+    try {
+      const found = await lookupGuestReservation(recoverCode.trim(), recoverLast4.trim());
+      if (found) {
+        setRecoverMsg({
+          tone: 'ok',
+          text: `Reserva ${found.code} cargada en este dispositivo.`,
+        });
+        setRecoverCode('');
+        setRecoverLast4('');
+      } else {
+        setRecoverMsg({
+          tone: 'err',
+          text: 'No encontramos una reserva activa con ese código y últimos 4 dígitos.',
+        });
+      }
+    } finally {
+      setRecovering(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       <div className="space-y-2.5">
@@ -57,8 +131,8 @@ export function ReservationLookup({ nowMs, onCreateNew }: ReservationLookupProps
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            aria-label="Buscar reserva por código, nombre o teléfono"
-            placeholder="Buscar por código (CN-...), nombre o WhatsApp..."
+            aria-label="Filtrar mis reservas registradas"
+            placeholder="Filtrar tus reservas por código (CN-...) o fecha..."
             className="w-full h-10 pl-10 pr-3.5 rounded-2xl text-xs sm:text-sm border border-white/15 bg-white/[0.05] text-white placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-amber-500/60"
           />
         </div>
@@ -87,6 +161,70 @@ export function ReservationLookup({ nowMs, onCreateNew }: ReservationLookupProps
           </select>
         </div>
 
+        {/* Cross-device private lookup */}
+        <div className="rounded-2xl border border-white/12 bg-white/[0.03] p-3 space-y-2.5">
+          <button
+            type="button"
+            onClick={() => setShowRecovery((v) => !v)}
+            className="w-full cursor-pointer flex items-center justify-between text-xs font-semibold text-zinc-300 hover:text-white"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <KeyRound className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
+              <span>¿Reservaste desde otro celular? Buscar mi código</span>
+            </span>
+            <span className="text-zinc-500">{showRecovery ? 'Ocultar' : 'Abrir'}</span>
+          </button>
+
+          {showRecovery ? (
+            <form onSubmit={(e) => void handleRecoverSubmit(e)} className="space-y-2 pt-1">
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  required
+                  value={recoverCode}
+                  onChange={(e) => setRecoverCode(e.target.value)}
+                  placeholder="Código (ej. CN-4821)"
+                  className="h-9 px-3 rounded-xl text-xs border border-white/15 bg-black/50 text-white uppercase"
+                />
+                <input
+                  type="tel"
+                  required
+                  maxLength={4}
+                  value={recoverLast4}
+                  onChange={(e) => setRecoverLast4(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  placeholder="Últimos 4 dígitos cel."
+                  className="h-9 px-3 rounded-xl text-xs border border-white/15 bg-black/50 text-white tabular-nums"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={recovering}
+                className="w-full cn-press cursor-pointer h-9 rounded-xl bg-white text-zinc-950 text-xs font-bold disabled:opacity-60"
+              >
+                {recovering ? 'Buscando...' : 'Consultar mi reserva'}
+              </button>
+              {recoverMsg ? (
+                <p
+                  className={`text-[11px] font-semibold ${
+                    recoverMsg.tone === 'ok' ? 'text-emerald-300' : 'text-red-300'
+                  }`}
+                >
+                  {recoverMsg.text}
+                </p>
+              ) : null}
+            </form>
+          ) : null}
+        </div>
+
+        {actionError ? (
+          <div
+            role="alert"
+            className="rounded-xl px-3 py-2 text-xs font-semibold bg-red-600/20 text-red-200 border border-red-500/40"
+          >
+            {actionError}
+          </div>
+        ) : null}
+
         {hasFilters ? (
           <div className="flex items-center justify-between text-xs text-zinc-400">
             <span className="tabular-nums">
@@ -110,11 +248,11 @@ export function ReservationLookup({ nowMs, onCreateNew }: ReservationLookupProps
       {filtered.length === 0 ? (
         <div className="rounded-2xl p-8 border border-white/12 bg-white/[0.03] text-center space-y-3">
           <CalendarX2 className="w-8 h-8 text-zinc-500 mx-auto" aria-hidden="true" />
-          <div className="text-sm font-bold text-white">No hay reservas disponibles</div>
+          <div className="text-sm font-bold text-white">Aún no tienes reservas activas</div>
           <p className="text-xs text-zinc-400 max-w-xs mx-auto leading-relaxed">
             {statusFilter === 'cancelada'
               ? 'Las reservas canceladas se retiran automáticamente tras 20 segundos. Si deseas asistir, crea una nueva reserva.'
-              : 'Prueba buscando otro nombre, código CN-XXXX o crea una nueva reserva.'}
+              : 'Cuando registres una mesa desde este dispositivo aparecerá aquí con tu código CN-XXXX.'}
           </p>
           {onCreateNew ? (
             <button
@@ -132,6 +270,7 @@ export function ReservationLookup({ nowMs, onCreateNew }: ReservationLookupProps
           <AnimatePresence initial={false} mode="popLayout">
             {filtered.map((res) => {
               const isCancelled = res.status === 'cancelada';
+              const isBusy = busyCode === res.code;
               const remainingMs = getCancelGraceRemainingMs(res, nowMs);
               const remainingSeconds = Math.ceil(remainingMs / 1000);
               const progressPct = Math.min(
@@ -217,20 +356,22 @@ export function ReservationLookup({ nowMs, onCreateNew }: ReservationLookupProps
                     {!isCancelled ? (
                       <button
                         type="button"
-                        onClick={() => void updateReservationStatus(res.code, 'cancelada')}
-                        className="cn-press cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-red-500/35 text-red-300 hover:bg-red-500/15"
+                        disabled={isBusy}
+                        onClick={() => void handleCancel(res.code, res.phone)}
+                        className="cn-press cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-red-500/35 text-red-300 hover:bg-red-500/15"
                       >
                         <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Cancelar reserva</span>
+                        <span>{isBusy ? 'Cancelando...' : 'Cancelar reserva'}</span>
                       </button>
                     ) : (
                       <button
                         type="button"
-                        onClick={() => void updateReservationStatus(res.code, 'confirmada')}
-                        className="cn-press cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold border border-emerald-400/45 bg-emerald-500/18 text-emerald-200 hover:bg-emerald-500/28 tabular-nums"
+                        disabled={isBusy}
+                        onClick={() => void handleReactivate(res.code, res.phone)}
+                        className="cn-press cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold border border-emerald-400/45 bg-emerald-500/18 text-emerald-200 hover:bg-emerald-500/28 tabular-nums"
                       >
                         <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Reactivar ({remainingSeconds}s)</span>
+                        <span>{isBusy ? 'Reactivando...' : `Reactivar (${remainingSeconds}s)`}</span>
                       </button>
                     )}
                   </div>

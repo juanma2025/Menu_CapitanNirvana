@@ -5,6 +5,7 @@ import type {
   FullBackupPayload,
   MenuCategory,
   MenuItem,
+  PublicAvailabilitySlot,
   Reservation,
   ReservationStatus,
   SiteConfig,
@@ -27,8 +28,16 @@ export interface AppContextValue {
   categories: MenuCategory[];
   items: MenuItem[];
   siteConfig: SiteConfig;
+
+  /** Guest's own device reservations (never exposes other users' PII) */
   reservations: Reservation[];
   activeReservationCount: number;
+  /** Anonymized date/time occupancy counts from Supabase RPC */
+  publicAvailability: PublicAvailabilitySlot[];
+
+  /** Full restaurant reservations agenda (populated ONLY when admin RLS session is active) */
+  adminReservations: Reservation[];
+
   favorites: Set<string>;
 
   // Dynamic Island
@@ -51,7 +60,11 @@ export interface AppContextValue {
   // Actions: Favorites
   toggleFavorite: (itemId: string) => void;
 
-  // Actions: Menu CRUD
+  // Actions: Admin Session Sync
+  refreshAdminData: () => Promise<void>;
+  clearAdminData: () => Promise<void>;
+
+  // Actions: Menu CRUD (RLS protected)
   saveItem: (item: MenuItem) => Promise<void>;
   updateItemStatus: (itemId: string, status: AvailabilityStatus) => Promise<void>;
   deleteItem: (itemId: string) => Promise<void>;
@@ -59,13 +72,18 @@ export interface AppContextValue {
   deleteCategory: (categoryId: string) => Promise<void>;
   saveSiteConfig: (config: SiteConfig) => Promise<void>;
 
-  // Actions: Reservations CRUD
+  // Actions: Guest Reservations (RPC protected)
   createReservation: (input: CreateReservationInput) => Promise<Reservation>;
-  updateReservationStatus: (code: string, status: ReservationStatus) => Promise<void>;
-  updateReservation: (reservation: Reservation) => Promise<void>;
-  deleteReservation: (code: string) => Promise<void>;
+  guestCancelReservation: (code: string, phone: string) => Promise<void>;
+  guestReactivateReservation: (code: string, phone: string) => Promise<void>;
+  lookupGuestReservation: (code: string, phoneLast4: string) => Promise<Reservation | null>;
 
-  // Backup / Restore
+  // Actions: Admin Reservations CRUD (RLS protected)
+  createAdminReservation: (input: CreateReservationInput) => Promise<Reservation>;
+  updateReservationStatusAdmin: (code: string, status: ReservationStatus) => Promise<void>;
+  deleteReservationAdmin: (code: string) => Promise<void>;
+
+  // Backup / Restore (Admin RLS protected)
   exportBackup: () => Promise<FullBackupPayload>;
   importBackup: (json: string) => Promise<void>;
   resetAllDefaults: () => Promise<void>;
