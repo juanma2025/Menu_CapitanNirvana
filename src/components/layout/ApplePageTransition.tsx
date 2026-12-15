@@ -1,15 +1,10 @@
 import { motion, useReducedMotion, type Variants } from 'framer-motion';
 import { type ReactNode, useMemo } from 'react';
-
-export const APPLE_EASE_OUT: [number, number, number, number] = [0.16, 1, 0.3, 1];
-export const APPLE_EASE_EXIT: [number, number, number, number] = [0.4, 0, 0.2, 1];
-
-export const APPLE_SPRING_PILL = {
-  type: 'spring' as const,
-  stiffness: 420,
-  damping: 34,
-  mass: 0.82,
-};
+import {
+  APPLE_EASE_EXIT,
+  APPLE_EASE_OUT,
+  supportsDesktopDepthBlur,
+} from '../../utils/appleMotion';
 
 export type RouteSceneVariant = 'landing' | 'menu' | 'default';
 
@@ -17,11 +12,6 @@ interface AppleRouteSceneProps {
   variant: RouteSceneVariant;
   children: ReactNode;
   className?: string;
-}
-
-function supportsDesktopDepthBlur(): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
-  return window.matchMedia('(min-width: 768px) and (pointer: fine)').matches;
 }
 
 export function AppleRouteScene({ variant, children, className }: AppleRouteSceneProps) {

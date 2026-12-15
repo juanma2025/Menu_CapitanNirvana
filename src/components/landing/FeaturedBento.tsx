@@ -1,3 +1,4 @@
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowRight,
   Beer,
@@ -11,6 +12,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/useApp';
 import type { FeaturedHighlight } from '../../types';
 import { AcdcBoltIcon } from '../icons/RockIcons';
+import { APPLE_EASE_OUT } from '../../utils/appleMotion';
 
 const TONE_CLASSES: Record<FeaturedHighlight['tagTone'], string> = {
   red: 'bg-red-600/25 text-red-200 border-red-500/40',
@@ -42,6 +44,7 @@ function HighlightTagIcon({ categoryId }: { categoryId: string }) {
 
 export function FeaturedBento() {
   const navigate = useNavigate();
+  const prefersReduced = useReducedMotion();
   const { siteConfig, items, categories, flashIsland } = useApp();
 
   const visibleItemCount = items.filter((item) => item.status !== 'hidden').length;
@@ -74,11 +77,19 @@ export function FeaturedBento() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {siteConfig.featuredHighlights.map((hl) => (
-          <button
+        {siteConfig.featuredHighlights.map((hl, index) => (
+          <motion.button
             key={hl.id}
             type="button"
             onClick={() => handleJump(hl)}
+            initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 18, scale: 0.98 }}
+            whileInView={prefersReduced ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
+            viewport={{ once: true, amount: 0.14 }}
+            transition={{
+              duration: prefersReduced ? 0.2 : 0.46,
+              delay: prefersReduced ? 0 : Math.min(index * 0.045, 0.22),
+              ease: APPLE_EASE_OUT,
+            }}
             className="cn-card cn-card-interactive cn-headliner cursor-pointer rounded-3xl p-6 text-left flex flex-col justify-between min-h-[208px] group"
             style={{
               boxShadow: `inset 0 2px 0 ${hl.accentColor}, 0 24px 54px rgba(0, 0, 0, 0.56)`,
@@ -131,7 +142,7 @@ export function FeaturedBento() {
                 {hl.description}
               </p>
             </div>
-          </button>
+          </motion.button>
         ))}
       </div>
     </section>

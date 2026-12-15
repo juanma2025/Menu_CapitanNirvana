@@ -1,9 +1,12 @@
+import { motion, useReducedMotion } from 'framer-motion';
 import { CalendarDays, Disc3 } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useApp } from '../../context/useApp';
+import { APPLE_SPRING_PILL } from '../../utils/appleMotion';
 
 export function Navbar() {
   const location = useLocation();
+  const prefersReduced = useReducedMotion();
   const {
     siteConfig,
     activeReservationCount,
@@ -47,23 +50,37 @@ export function Navbar() {
           >
             <Link
               to="/"
-              className={`cn-press cursor-pointer px-3 py-1 rounded-full text-xs font-bold transition-all ${
-                isLanding
-                  ? 'bg-white text-zinc-950 shadow-sm'
-                  : 'text-zinc-300 hover:text-white'
+              aria-current={isLanding ? 'page' : undefined}
+              className={`relative cn-press cursor-pointer px-3 py-1 rounded-full text-xs font-bold transition-colors ${
+                isLanding ? 'text-zinc-950' : 'text-zinc-300 hover:text-white'
               }`}
             >
-              Inicio
+              {isLanding ? (
+                <motion.span
+                  layoutId="cn-nav-active-pill"
+                  transition={prefersReduced ? { duration: 0.14 } : APPLE_SPRING_PILL}
+                  className="absolute inset-0 rounded-full bg-white shadow-sm"
+                  aria-hidden="true"
+                />
+              ) : null}
+              <span className="relative z-10">Inicio</span>
             </Link>
             <Link
               to="/carta"
-              className={`cn-press cursor-pointer px-3 py-1 rounded-full text-xs font-bold transition-all ${
-                isMenu
-                  ? 'bg-white text-zinc-950 shadow-sm'
-                  : 'text-zinc-300 hover:text-white'
+              aria-current={isMenu ? 'page' : undefined}
+              className={`relative cn-press cursor-pointer px-3 py-1 rounded-full text-xs font-bold transition-colors ${
+                isMenu ? 'text-zinc-950' : 'text-zinc-300 hover:text-white'
               }`}
             >
-              Carta
+              {isMenu ? (
+                <motion.span
+                  layoutId="cn-nav-active-pill"
+                  transition={prefersReduced ? { duration: 0.14 } : APPLE_SPRING_PILL}
+                  className="absolute inset-0 rounded-full bg-white shadow-sm"
+                  aria-hidden="true"
+                />
+              ) : null}
+              <span className="relative z-10">Carta</span>
             </Link>
           </nav>
         </div>

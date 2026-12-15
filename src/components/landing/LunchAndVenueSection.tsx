@@ -1,13 +1,22 @@
+import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, CalendarDays, MapPin, Phone, Sun } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../../context/useApp';
 import { FacebookIcon, InstagramIcon, WhatsAppIcon } from '../icons/RockIcons';
+import { APPLE_EASE_OUT } from '../../utils/appleMotion';
 
 export function LunchAndVenueSection() {
   const { siteConfig, openReservationsDrawer, flashIsland } = useApp();
+  const prefersReduced = useReducedMotion();
 
   return (
-    <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <motion.section
+      initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 14 }}
+      whileInView={prefersReduced ? { opacity: 1 } : { opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.16 }}
+      transition={{ duration: prefersReduced ? 0.2 : 0.48, ease: APPLE_EASE_OUT }}
+      className="grid grid-cols-1 lg:grid-cols-2 gap-4"
+    >
       {/* Card 1: Almuerzos, Tiquetera & Historia desde Junio 2006 */}
       <article className="cn-card rounded-3xl p-6 sm:p-8 flex flex-col justify-between gap-6">
         <div className="space-y-3.5 relative z-10">
@@ -129,6 +138,6 @@ export function LunchAndVenueSection() {
           </a>
         </div>
       </article>
-    </section>
+    </motion.section>
   );
 }
